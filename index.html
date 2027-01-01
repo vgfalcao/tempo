@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Tempo Campos">
+<title>Tempo · Campos do Jordão</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0B0F17;color:#F4F6FA;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-user-select:none;user-select:none}
+#stage{position:absolute;left:50%;top:50%;width:1024px;height:740px;-webkit-transform-origin:50% 50%;transform-origin:50% 50%}
+.screen{position:absolute;left:0;top:0;width:1024px;height:740px;box-sizing:border-box;padding:28px 44px;display:none}
+.screen.on{display:block}
+.row{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:flex-start;align-items:flex-start}
+#clock{font-size:146px;font-weight:600;line-height:1;letter-spacing:-2px}
+#date{font-size:30px;color:#B8C2D6}
+#temp{font-size:160px;font-weight:600;line-height:1;text-align:right}
+#cond{font-size:28px;color:#B8C2D6;text-align:right}
+#phrase{margin-top:22px;border-radius:14px;padding:16px 26px;height:104px;box-sizing:border-box;overflow:hidden;background:#1B2538}
+#phrase.rain{background:#F5C542;color:#161200}
+#p1{font-size:32px;font-weight:700;line-height:1.2}
+#p2{font-size:25px;margin-top:4px}
+#chips{display:grid;grid-template-columns:repeat(4,1fr);grid-column-gap:14px;margin-top:14px}
+.chip{background:#121927;border-radius:12px;padding:10px 16px}
+.chip b{display:block;font-size:30px;font-weight:600}
+.chip span{font-size:19px;color:#8FA3C4}
+#days{display:grid;grid-template-columns:repeat(5,1fr);grid-column-gap:14px;margin-top:16px}
+.day{background:#161D2B;border-radius:16px;padding:10px 4px;text-align:center}
+.day .n{font-size:25px;font-weight:600}
+.day .t{font-size:34px;font-weight:600}
+.day .t i{font-style:normal;color:#8FA3C4}
+.day .r{font-size:21px;color:#7CC4FF}
+h2{margin:0 0 10px;font-size:30px;font-weight:600}
+#graph{background:#121927;border-radius:18px;padding:10px 8px}
+#table{display:grid;grid-template-columns:repeat(4,1fr);grid-column-gap:10px;margin-top:14px}
+#foot{position:absolute;left:44px;right:44px;bottom:66px;font-size:16px;color:#6F7F9C;z-index:2}
+#tabs{position:absolute;left:44px;right:44px;bottom:8px;height:52px;display:grid;grid-template-columns:repeat(6,1fr);grid-column-gap:8px;z-index:3}
+#tabs div{background:#161D2B;border-radius:12px;text-align:center;line-height:52px;font-size:21px;color:#8FA3C4}
+#tabs div.on{background:#F4F6FA;color:#0B0F17;font-weight:700}
+.g{display:grid;grid-column-gap:12px;grid-row-gap:12px;margin-top:12px}
+.g2{grid-template-columns:repeat(2,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g7{grid-template-columns:repeat(7,1fr)}
+.cols{display:grid;grid-column-gap:20px}
+.box{background:#121927;border-radius:16px;padding:10px 12px;text-align:center}
+.box svg{display:block;margin:0 auto}
+.mini{background:#161D2B;border-radius:12px;padding:8px 2px;text-align:center;font-size:19px;color:#8FA3C4}
+.mini b{display:block;color:#F4F6FA;font-size:25px}
+.note{font-size:17px;color:#6F7F9C;margin-top:10px}
+#dim{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;opacity:0;pointer-events:none;z-index:5}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="screen on" id="s0">
+    <div class="row">
+      <div><div id="clock">--:--</div><div id="date"></div></div>
+      <div><div id="temp">--°</div><div id="cond">Carregando…</div></div>
+    </div>
+    <div id="phrase"><div id="p1">Buscando a previsão</div><div id="p2"></div></div>
+    <div id="chips"></div>
+    <div id="days"></div>
+  </div>
+  <div class="screen" id="s1"><h2>Próximas 24 horas</h2><div id="graph"></div><div id="table"></div></div>
+  <div class="screen" id="s2"><h2>Vento</h2><div id="wind"></div></div>
+  <div class="screen" id="s3"><h2>Chuva</h2><div id="rain"></div></div>
+  <div class="screen" id="s4"><h2>Sol e Lua</h2><div id="astro"></div></div>
+  <div class="screen" id="s5"><h2>Atmosfera, ar e solo</h2><div id="atmo"></div></div>
+  <div id="foot"><span id="status"></span></div>
+  <div id="tabs"><div class="on">Agora</div><div>24 horas</div><div>Vento</div><div>Chuva</div><div>Sol e Lua</div><div>Ar e solo</div></div>
+</div>
+<div id="dim"></div>
+<script>
+/*
+Copyright (c) 2014, Vladimir Agafonkin
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are
+permitted provided that the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of
+      conditions and the following disclaimer.
+
+   2. Redistributions in binary form must reproduce the above copyright notice, this list
+      of conditions and the following disclaimer in the documentation and/or other materials
+      provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+/*
+ (c) 2011-2015, Vladimir Agafonkin
+ SunCalc is a JavaScript library for calculating sun/moon position and light phases.
+ https://github.com/mourner/suncalc
+*/
+
+(function () { 'use strict';
+
+// shortcuts for easier to read formulas
+
+var PI   = Math.PI,
+    sin  = Math.sin,
+    cos  = Math.cos,
+    tan  = Math.tan,
+    asin = Math.asin,
+    atan = Math.atan2,
+    acos = Math.acos,
+    rad  = PI / 180;
+
+// sun calculations are based on http://aa.quae.nl/en/reken/zonpositie.html formulas
+
+
+// date/time constants and conversions
+
+var dayMs = 1000 * 60 * 60 * 24,
+    J1970 = 2440588,
+    J2000 = 2451545;
+
+function toJulian(date) { return date.valueOf() / dayMs - 0.5 + J1970; }
+function fromJulian(j)  { return new Date((j + 0.5 - J1970) * dayMs); }
+function toDays(date)   { return toJulian(date) - J2000; }
+
+
+// general calculations for position
+
+var e = rad * 23.4397; // obliquity of the Earth
+
+function rightAscension(l, b) { return atan(sin(l) * cos(e) - tan(b) * sin(e), cos(l)); }
+function declination(l, b)    { return asin(sin(b) * cos(e) + cos(b) * sin(e) * sin(l)); }
+
+function azimuth(H, phi, dec)  { return atan(sin(H), cos(H) * sin(phi) - tan(dec) * cos(phi)); }
+function altitude(H, phi, dec) { return asin(sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(H)); }
+
+function siderealTime(d, lw) { return rad * (280.16 + 360.9856235 * d) - lw; }
+
+function astroRefraction(h) {
+    if (h < 0) // the following formula works for positive altitudes only.
+        h = 0; // if h = -0.08901179 a div/0 would occur.
+
+    // formula 16.4 of "Astronomical Algorithms" 2nd edition by Jean Meeus (Willmann-Bell, Richmond) 1998.
+    // 1.02 / tan(h + 10.26 / (h + 5.10)) h in degrees, result in arc minutes -> converted to rad:
+    return 0.0002967 / Math.tan(h + 0.00312536 / (h + 0.08901179));
+}
+
+// general sun calculations
+
+function solarMeanAnomaly(d) { return rad * (357.5291 + 0.98560028 * d); }
+
+function eclipticLongitude(M) {
+
+    var C = rad * (1.9148 * sin(M) + 0.02 * sin(2 * M) + 0.0003 * sin(3 * M)), // equation of center
+        P = rad * 102.9372; // perihelion of the Earth
+
+    return M + C + P + PI;
+}
+
+function sunCoords(d) {
+
+    var M = solarMeanAnomaly(d),
+        L = eclipticLongitude(M);
+
+    return {
+        dec: declination(L, 0),
+        ra: rightAscension(L, 0)
+    };
+}
+
+
+var SunCalc = {};
+
+
+// calculates sun position for a given date and latitude/longitude
+
+SunCalc.getPosition = function (date, lat, lng) {
+
+    var lw  = rad * -lng,
+        phi = rad * lat,
+        d   = toDays(date),
+
+        c  = sunCoords(d),
+        H  = siderealTime(d, lw) - c.ra;
+
+    return {
+        azimuth: azimuth(H, phi, c.dec),
+        altitude: altitude(H, phi, c.dec)
+    };
+};
+
+
+// sun times configuration (angle, morning name, evening name)
+
+var times = SunCalc.times = [
+    [-0.833, 'sunrise',       'sunset'      ],
+    [  -0.3, 'sunriseEnd',    'sunsetStart' ],
+    [    -6, 'dawn',          'dusk'        ],
+    [   -12, 'nauticalDawn',  'nauticalDusk'],
+    [   -18, 'nightEnd',      'night'       ],
+    [     6, 'goldenHourEnd', 'goldenHour'  ]
+];
+
+// adds a custom time to the times config
+
+SunCalc.addTime = function (angle, riseName, setName) {
+    times.push([angle, riseName, setName]);
+};
+
+
+// calculations for sun times
+
+var J0 = 0.0009;
+
+function julianCycle(d, lw) { return Math.round(d - J0 - lw / (2 * PI)); }
+
+function approxTransit(Ht, lw, n) { return J0 + (Ht + lw) / (2 * PI) + n; }
+function solarTransitJ(ds, M, L)  { return J2000 + ds + 0.0053 * sin(M) - 0.0069 * sin(2 * L); }
+
+function hourAngle(h, phi, d) { return acos((sin(h) - sin(phi) * sin(d)) / (cos(phi) * cos(d))); }
+function observerAngle(height) { return -2.076 * Math.sqrt(height) / 60; }
+
+// returns set time for the given sun altitude
+function getSetJ(h, lw, phi, dec, n, M, L) {
+
+    var w = hourAngle(h, phi, dec),
+        a = approxTransit(w, lw, n);
+    return solarTransitJ(a, M, L);
+}
+
+
+// calculates sun times for a given date, latitude/longitude, and, optionally,
+// the observer height (in meters) relative to the horizon
+
+SunCalc.getTimes = function (date, lat, lng, height) {
+
+    height = height || 0;
+
+    var lw = rad * -lng,
+        phi = rad * lat,
+
+        dh = observerAngle(height),
+
+        d = toDays(date),
+        n = julianCycle(d, lw),
+        ds = approxTransit(0, lw, n),
+
+        M = solarMeanAnomaly(ds),
+        L = eclipticLongitude(M),
+        dec = declination(L, 0),
+
+        Jnoon = solarTransitJ(ds, M, L),
+
+        i, len, time, h0, Jset, Jrise;
+
+
+    var result = {
+        solarNoon: fromJulian(Jnoon),
+        nadir: fromJulian(Jnoon - 0.5)
+    };
+
+    for (i = 0, len = times.length; i < len; i += 1) {
+        time = times[i];
+        h0 = (time[0] + dh) * rad;
+
+        Jset = getSetJ(h0, lw, phi, dec, n, M, L);
+        Jrise = Jnoon - (Jset - Jnoon);
+
+        result[time[1]] = fromJulian(Jrise);
+        result[time[2]] = fromJulian(Jset);
+    }
+
+    return result;
+};
+
+
+// moon calculations, based on http://aa.quae.nl/en/reken/hemelpositie.html formulas
+
+function moonCoords(d) { // geocentric ecliptic coordinates of the moon
+
+    var L = rad * (218.316 + 13.176396 * d), // ecliptic longitude
+        M = rad * (134.963 + 13.064993 * d), // mean anomaly
+        F = rad * (93.272 + 13.229350 * d),  // mean distance
+
+        l  = L + rad * 6.289 * sin(M), // longitude
+        b  = rad * 5.128 * sin(F),     // latitude
+        dt = 385001 - 20905 * cos(M);  // distance to the moon in km
+
+    return {
+        ra: rightAscension(l, b),
+        dec: declination(l, b),
+        dist: dt
+    };
+}
+
+SunCalc.getMoonPosition = function (date, lat, lng) {
+
+    var lw  = rad * -lng,
+        phi = rad * lat,
+        d   = toDays(date),
+
+        c = moonCoords(d),
+        H = siderealTime(d, lw) - c.ra,
+        h = altitude(H, phi, c.dec),
+        // formula 14.1 of "Astronomical Algorithms" 2nd edition by Jean Meeus (Willmann-Bell, Richmond) 1998.
+        pa = atan(sin(H), tan(phi) * cos(c.dec) - sin(c.dec) * cos(H));
+
+    h = h + astroRefraction(h); // altitude correction for refraction
+
+    return {
+        azimuth: azimuth(H, phi, c.dec),
+        altitude: h,
+        distance: c.dist,
+        parallacticAngle: pa
+    };
+};
+
+
+// calculations for illumination parameters of the moon,
+// based on http://idlastro.gsfc.nasa.gov/ftp/pro/astro/mphase.pro formulas and
+// Chapter 48 of "Astronomical Algorithms" 2nd edition by Jean Meeus (Willmann-Bell, Richmond) 1998.
+
+SunCalc.getMoonIllumination = function (date) {
+
+    var d = toDays(date || new Date()),
+        s = sunCoords(d),
+        m = moonCoords(d),
+
+        sdist = 149598000, // distance from Earth to Sun in km
+
+        phi = acos(sin(s.dec) * sin(m.dec) + cos(s.dec) * cos(m.dec) * cos(s.ra - m.ra)),
+        inc = atan(sdist * sin(phi), m.dist - sdist * cos(phi)),
+        angle = atan(cos(s.dec) * sin(s.ra - m.ra), sin(s.dec) * cos(m.dec) -
+                cos(s.dec) * sin(m.dec) * cos(s.ra - m.ra));
+
+    return {
+        fraction: (1 + cos(inc)) / 2,
+        phase: 0.5 + 0.5 * inc * (angle < 0 ? -1 : 1) / Math.PI,
+        angle: angle
+    };
+};
+
+
+function hoursLater(date, h) {
+    return new Date(date.valueOf() + h * dayMs / 24);
+}
+
+// calculations for moon rise/set times are based on http://www.stargazing.net/kepler/moonrise.html article
+
+SunCalc.getMoonTimes = function (date, lat, lng, inUTC) {
+    var t = new Date(date); // modificado: a janela de 24h começa no instante recebido
+
+    var hc = 0.133 * rad,
+        h0 = SunCalc.getMoonPosition(t, lat, lng).altitude - hc,
+        h1, h2, rise, set, a, b, xe, ye, d, roots, x1, x2, dx;
+
+    // go in 2-hour chunks, each time seeing if a 3-point quadratic curve crosses zero (which means rise or set)
+    for (var i = 1; i <= 24; i += 2) {
+        h1 = SunCalc.getMoonPosition(hoursLater(t, i), lat, lng).altitude - hc;
+        h2 = SunCalc.getMoonPosition(hoursLater(t, i + 1), lat, lng).altitude - hc;
+
+        a = (h0 + h2) / 2 - h1;
+        b = (h2 - h0) / 2;
+        xe = -b / (2 * a);
+        ye = (a * xe + b) * xe + h1;
+        d = b * b - 4 * a * h1;
+        roots = 0;
+
+        if (d >= 0) {
+            dx = Math.sqrt(d) / (Math.abs(a) * 2);
+            x1 = xe - dx;
+            x2 = xe + dx;
+            if (Math.abs(x1) <= 1) roots++;
+            if (Math.abs(x2) <= 1) roots++;
+            if (x1 < -1) x1 = x2;
+        }
+
+        if (roots === 1) {
+            if (h0 < 0) rise = i + x1;
+            else set = i + x1;
+
+        } else if (roots === 2) {
+            rise = i + (ye < 0 ? x2 : x1);
+            set = i + (ye < 0 ? x1 : x2);
+        }
+
+        if (rise && set) break;
+
+        h0 = h2;
+    }
+
+    var result = {};
+
+    if (rise) result.rise = hoursLater(t, rise);
+    if (set) result.set = hoursLater(t, set);
+
+    if (!rise && !set) result[ye > 0 ? 'alwaysUp' : 'alwaysDown'] = true;
+
+    return result;
+};
+
+
+// export as Node module / AMD module / browser variable
+if (typeof exports === 'object' && typeof module !== 'undefined') module.exports = SunCalc;
+else if (typeof define === 'function' && define.amd) define(SunCalc);
+else window.SunCalc = SunCalc;
+
+}());
+</script>
+<script>
+(function () {
+  'use strict';
+  function param(name, fallback) {
+    var m = new RegExp('[?&]' + name + '=(-?[0-9.]+)').exec(location.search);
+    return m ? parseFloat(m[1]) : fallback;
+  }
+  // Centro de Campos do Jordão. Para a casa: ?lat=-22.7&lon=-45.5&alt=1700
+  var LAT = param('lat', -22.739), LON = param('lon', -45.591), ALT = param('alt', 1628);
+  var URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + '&elevation=' + ALT +
+    '&timezone=America%2FSao_Paulo&forecast_days=6' +
+    '&past_days=7' +
+    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,precipitation,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+    '&hourly=temperature_2m,dew_point_2m,precipitation,precipitation_probability,visibility,pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,wind_gusts_10m,wind_speed_80m,uv_index,shortwave_radiation,et0_fao_evapotranspiration,soil_temperature_6cm,soil_moisture_3_to_9cm,freezing_level_height,cape' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,precipitation_probability_max,sunrise,sunset,daylight_duration,sunshine_duration,uv_index_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant';
+  URL = URL.replace('forecast_days=6', 'forecast_days=7');
+  var AIR = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + LAT + '&longitude=' + LON +
+    '&timezone=America%2FSao_Paulo&current=us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide';
+  var air = null;
+  var KEY = 'wx2:' + LAT + ',' + LON + ',' + ALT;
+  var WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  var WEEKL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var MONTH = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var data = null, fetchedAt = 0, failed = false;
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // Horário de Brasília (UTC-3, sem horário de verão), independente do fuso do iPad
+  function now() { return new Date(Date.now() - 3 * 3600000); }
+  function hourKey(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + 'T' + pad(d.getUTCHours()) + ':00'; }
+  function r(n) { return Math.round(n); }
+
+  function condition(c) {
+    if (c === 0) return 'Céu limpo';
+    if (c <= 2) return 'Parcialmente nublado';
+    if (c === 3) return 'Nublado';
+    if (c <= 48) return 'Neblina';
+    if (c <= 57) return 'Garoa';
+    if (c <= 67) return 'Chuva';
+    if (c <= 77) return 'Neve';
+    if (c <= 82) return 'Pancadas de chuva';
+    return 'Temporal';
+  }
+  function icon(c) {
+    var sun = '<circle cx="32" cy="32" r="12"/><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5"/>';
+    var cloud = '<path d="M18 42h27a10 10 0 000-20 14 14 0 00-27-3 11.500 11.500 0 000 23z"/>';
+    var body, color = '#F5C542';
+    if (c <= 1) body = sun;
+    else if (c <= 3) { body = cloud; color = '#C9D3E6'; }
+    else if (c <= 48) { body = '<path d="M10 22h44M16 32h40M8 42h40M18 52h34"/>'; color = '#C9D3E6'; }
+    else { body = cloud + '<path d="M22 49l-3 8M34 49l-3 8M46 49l-3 8"/>'; color = '#7CC4FF'; }
+    return '<svg width="66" height="66" viewBox="0 0 64 64" fill="none" stroke="' + color + '" stroke-width="3.5" stroke-linecap="round">' + body + '</svg>';
+  }
+  function compass(deg) { return ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][r(deg / 45) % 8]; }
+
+  function startIndex() {
+    var i = data.hourly.time.indexOf(hourKey(now()));
+    return i < 0 ? 0 : i;
+  }
+  function wet(i) {
+    var h = data.hourly;
+    return h.precipitation[i] >= 0.5 || (h.precipitation_probability[i] >= 60 && h.precipitation[i] >= 0.1);
+  }
+  // Índices da hora i em diante; a chuva de cada hora no Open-Meteo é a acumulada na hora anterior
+  function rainSentence(i) {
+    var h = data.hourly, k, end = Math.min(i + 13, h.time.length), raining = data.current.precipitation >= 0.1;
+    function hh(x) { return Number(h.time[x].slice(11, 13)) + 'h'; }
+    if (raining) {
+      for (k = i + 1; k < end; k++) if (!wet(k)) return { rain: true, text: 'Chovendo agora. Deve dar trégua ' + (k === i + 1 ? 'na próxima hora.' : 'por volta das ' + hh(k - 1) + '.') };
+      return { rain: true, text: 'Chovendo agora, sem trégua nas próximas 12 horas.' };
+    }
+    for (k = i + 1; k < end; k++) if (wet(k)) {
+      var max = 0, j;
+      for (j = k; j < end && wet(j); j++) max = Math.max(max, h.precipitation[j]);
+      var when = k === i + 1 ? 'Chuva a caminho na próxima hora' : 'Seco até as ' + hh(k - 1) + '. Depois, chuva';
+      return { rain: true, text: when + (max >= 4 ? ' forte.' : '.') };
+    }
+    return { rain: false, text: 'Sem chuva prevista nas próximas 12 horas.' };
+  }
+  // Mínima até as 9h da próxima manhã
+  function nightMin(i) {
+    var h = data.hourly, min = 99, k;
+    for (k = i; k < h.time.length; k++) {
+      min = Math.min(min, h.temperature_2m[k]);
+      if (k > i + 2 && h.time[k].slice(11, 13) === '09') break;
+    }
+    return min;
+  }
+  function fogHour(i) {
+    var h = data.hourly, k;
+    for (k = i; k < Math.min(i + 16, h.time.length); k++) {
+      var low = h.visibility && h.visibility[k] !== null && h.visibility[k] < 1000;
+      if (low || (h.temperature_2m[k] - h.dew_point_2m[k] <= 0.8)) return Number(h.time[k].slice(11, 13));
+    }
+    return -1;
+  }
+
+  function render() {
+    if (!data) return;
+    var c = data.current, d = data.daily, i = startIndex(), k, html;
+    var today = d.time.indexOf(hourKey(now()).slice(0, 10));
+    if (today < 0) today = 0;
+    $('temp').textContent = r(c.temperature_2m) + '°';
+    $('cond').textContent = condition(c.weather_code) + ' · sensação ' + r(c.apparent_temperature) + '°';
+
+    var rain = rainSentence(i), min = nightMin(i), fog = fogHour(i), extra = [];
+    if (min <= 4) extra.push('Risco de geada: mínima de ' + r(min) + '° até de manhã');
+    else if (min <= 10) extra.push('Noite fria: mínima de ' + r(min) + '°');
+    else extra.push('Mínima até de manhã: ' + r(min) + '°');
+    if (fog >= 0) extra.push('chance de neblina ' + (fog === now().getUTCHours() ? 'agora' : 'às ' + fog + 'h'));
+    $('p1').textContent = rain.text;
+    $('p2').textContent = extra.join(' · ');
+    $('phrase').className = rain.rain ? 'rain' : '';
+
+    $('chips').innerHTML = [
+      ['Umidade', r(c.relative_humidity_2m) + '%'],
+      ['Vento ' + compass(c.wind_direction_10m), r(c.wind_speed_10m) + ' km/h'],
+      ['Rajada', r(c.wind_gusts_10m) + ' km/h'],
+      ['UV máximo hoje', r(d.uv_index_max[today])]
+    ].map(function (x) { return '<div class="chip"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
+
+    html = '';
+    for (k = today; k < Math.min(today + 5, d.time.length); k++) {
+      var p = d.time[k].split('-'), wd = new Date(Date.UTC(+p[0], p[1] - 1, +p[2])).getUTCDay();
+      html += '<div class="day"><div class="n">' + (k === today ? 'Hoje' : WEEK[wd]) + '</div>' + icon(d.weather_code[k]) +
+        '<div class="t">' + r(d.temperature_2m_max[k]) + '° <i>' + r(d.temperature_2m_min[k]) + '°</i></div>' +
+        '<div class="r">' + r(d.precipitation_sum[k]) + ' mm</div></div>';
+    }
+    $('days').innerHTML = html;
+    graph(i, today);
+    windScreen(i, today); rainScreen(i, today); astroScreen(today); atmoScreen(i);
+  }
+
+  function graph(i, today) {
+    var h = data.hourly, n = Math.min(25, h.time.length - i), k;
+    var temps = h.temperature_2m.slice(i, i + n);
+    var lo = Math.min.apply(null, temps), hi = Math.max.apply(null, temps);
+    function x(k) { return 28 + k * 36; }
+    function y(t) { return 50 + (hi - t) / Math.max(hi - lo, 4) * 190; }
+    var s = '<svg width="920" height="390" viewBox="0 0 920 390" font-family="-apple-system,Arial">', pts = [];
+    for (k = 0; k < n; k++) {
+      var mm = h.precipitation[i + k], bar = Math.min(mm, 10) * 9;
+      if (k && mm > 0) s += '<rect x="' + (x(k) - 32) + '" y="' + (340 - bar) + '" width="28" height="' + bar + '" fill="#3D8BE0"/>';
+      pts.push(x(k) + ',' + y(temps[k]).toFixed(1));
+    }
+    s += '<line x1="10" y1="340" x2="910" y2="340" stroke="#34415B"/>';
+    s += '<polyline fill="none" stroke="#FF9F5A" stroke-width="4" stroke-linejoin="round" points="' + pts.join(' ') + '"/>';
+    for (k = 0; k < n; k += 3) {
+      s += '<text x="' + x(k) + '" y="' + (y(temps[k]) - 14) + '" fill="#F4F6FA" font-size="24" font-weight="600" text-anchor="middle">' + r(temps[k]) + '°</text>';
+      s += '<text x="' + x(k) + '" y="372" fill="#8FA3C4" font-size="20" text-anchor="middle">' + h.time[i + k].slice(11, 13) + 'h</text>';
+    }
+    s += '<text x="910" y="22" fill="#7CC4FF" font-size="18" text-anchor="end">barras: chuva (mm por hora, teto 10)</text>';
+    $('graph').innerHTML = s + '</svg>';
+
+    var d = data.daily, tom = Math.min(today + 1, d.time.length - 1), rows = [
+      ['Nascer do sol', d.sunrise[today].slice(11)],
+      ['Pôr do sol', d.sunset[today].slice(11)],
+      ['Chuva hoje', r(d.precipitation_sum[today]) + ' mm'],
+      ['Chuva amanhã', r(d.precipitation_sum[tom]) + ' mm']
+    ];
+    $('table').innerHTML = rows.map(function (a) { return '<div class="chip"><span>' + a[0] + '</span><b>' + a[1] + '</b></div>'; }).join('');
+  }
+
+  function ok(v) { return v !== null && v !== undefined && !isNaN(v); }
+  function fmt(v, dec, unit) { return ok(v) ? Number(v).toFixed(dec || 0).replace('.', ',') + (unit || '') : '—'; }
+  function chip(label, value) { return '<div class="chip"><span>' + label + '</span><b>' + value + '</b></div>'; }
+  function chips(list) { return list.map(function (a) { return chip(a[0], a[1]); }).join(''); }
+  function weekday(iso) { var p = iso.split('-'); return WEEK[new Date(Date.UTC(+p[0], p[1] - 1, +p[2])).getUTCDay()]; }
+  function txt(x, y, t, size, color, anchor) {
+    return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" fill="' + (color || '#F4F6FA') + '" text-anchor="' + (anchor || 'middle') + '">' + t + '</text>';
+  }
+  function svg(w, h, body) { return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" font-family="-apple-system,Arial">' + body + '</svg>'; }
+  function beaufort(v) {
+    var lim = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118], name = ['Calmo', 'Aragem', 'Brisa leve', 'Brisa fraca', 'Brisa moderada', 'Brisa forte', 'Vento fresco', 'Vento forte', 'Ventania', 'Ventania forte', 'Tempestade', 'Tempestade violenta', 'Furacão'];
+    var k = 0; while (k < lim.length && v >= lim[k]) k++;
+    return name[k] + ' (Beaufort ' + k + ')';
+  }
+
+  function windScreen(i, today) {
+    var c = data.current, h = data.hourly, d = data.daily, k;
+    var rose = '<circle cx="150" cy="150" r="130" fill="none" stroke="#34415B" stroke-width="3"/>' +
+      txt(150, 48, 'N', 24) + txt(262, 158, 'L', 24) + txt(150, 270, 'S', 24) + txt(38, 158, 'O', 24) +
+      // a seta aponta para onde o vento vai; a direção escrita é de onde ele vem
+      '<g transform="rotate(' + (c.wind_direction_10m + 180) + ' 150 150)"><path d="M150 62l22 74-22-14-22 14z" fill="#5FD0F3"/></g>' +
+      txt(150, 188, r(c.wind_speed_10m), 54) + txt(150, 214, 'km/h', 20, '#8FA3C4');
+    var n = Math.min(25, h.time.length - i), max = 10;
+    for (k = 0; k < n; k++) max = Math.max(max, h.wind_gusts_10m[i + k]);
+    function x(k) { return 30 + k * 22; }
+    function y(v) { return 240 - v / max * 200; }
+    var a = [], g = [], s = '';
+    for (k = 0; k < n; k++) { a.push(x(k) + ',' + y(h.wind_speed_10m[i + k]).toFixed(1)); g.push(x(k) + ',' + y(h.wind_gusts_10m[i + k]).toFixed(1)); }
+    s += txt(12, 22, 'rajada (amarelo) e vento (azul), km/h · escala até ' + r(max), 18, '#8FA3C4', 'start');
+    s += '<line x1="20" y1="240" x2="570" y2="240" stroke="#34415B"/>';
+    s += '<polyline fill="none" stroke="#F5C542" stroke-width="3" points="' + g.join(' ') + '"/><polyline fill="none" stroke="#5FD0F3" stroke-width="4" points="' + a.join(' ') + '"/>';
+    for (k = 0; k < n; k += 3) {
+      s += '<g transform="translate(' + x(k) + ' 264) rotate(' + (h.wind_direction_10m[i + k] + 180) + ')"><path d="M0 -11l8 20-8-5-8 5z" fill="#C9D3E6"/></g>';
+      s += txt(x(k), 298, h.time[i + k].slice(11, 13) + 'h', 18, '#8FA3C4');
+    }
+    var days = '';
+    for (k = today; k < Math.min(today + 7, d.time.length); k++) days += '<div class="mini">' + (k === today ? 'Hoje' : weekday(d.time[k])) +
+      '<b>' + fmt(d.wind_speed_10m_max[k]) + '</b>raj. ' + fmt(d.wind_gusts_10m_max[k]) + '<br>' + compass(d.wind_direction_10m_dominant[k]) + '</div>';
+    $('wind').innerHTML = '<div class="cols" style="grid-template-columns:324px 1fr"><div class="box">' + '<svg width="270" height="270" viewBox="0 0 300 300" font-family="-apple-system,Arial">' + rose + '</svg>' + '</div><div class="box">' + '<svg width="525" height="281" viewBox="0 0 580 310" font-family="-apple-system,Arial">' + s + '</svg>' + '</div></div>' +
+      '<div class="g g4">' + chips([['Vem de', compass(c.wind_direction_10m) + ' ' + r(c.wind_direction_10m) + '°'], ['Rajada agora', fmt(c.wind_gusts_10m, 0, ' km/h')],
+        ['A 80 m de altura', fmt(h.wind_speed_80m[i], 0, ' km/h')], ['Força', '<small>' + beaufort(c.wind_speed_10m) + '</small>']]) + '</div><div class="g g7">' + days + '</div>';
+  }
+
+  function sum(arr, from, to) { var t = 0, k; for (k = Math.max(0, from); k < to && k < arr.length; k++) t += arr[k] || 0; return t; }
+  function rainScreen(i, today) {
+    var h = data.hourly, d = data.daily, k, max = 10, s = '';
+    for (k = 0; k < d.time.length; k++) max = Math.max(max, d.precipitation_sum[k] || 0);
+    var step = 900 / d.time.length;
+    for (k = 0; k < d.time.length; k++) {
+      var v = d.precipitation_sum[k] || 0, bar = v / max * 190, x = 10 + k * step;
+      s += '<rect x="' + (x + 8) + '" y="' + (230 - bar) + '" width="' + (step - 16) + '" height="' + bar + '" fill="' + (k < today ? '#52719A' : k === today ? '#F5C542' : '#3D8BE0') + '"/>';
+      s += txt(x + step / 2, 222 - bar, fmt(v, v < 10 ? 1 : 0), 18);
+      s += txt(x + step / 2, 256, k === today ? 'Hoje' : weekday(d.time[k]), 18, '#8FA3C4') + txt(x + step / 2, 278, d.time[k].slice(8), 16, '#6F7F9C');
+    }
+    s += '<line x1="10" y1="230" x2="910" y2="230" stroke="#34415B"/>';
+    $('rain').innerHTML = '<div class="g g4">' + chips([
+        ['Última hora', fmt(data.current.precipitation, 1, ' mm')], ['Hoje (previsto no dia todo)', fmt(d.precipitation_sum[today], 1, ' mm')],
+        ['Últimas 24 h', fmt(sum(h.precipitation, i - 23, i + 1), 1, ' mm')], ['Próximas 24 h', fmt(sum(h.precipitation, i + 1, i + 25), 1, ' mm')],
+        ['7 dias anteriores', fmt(sum(d.precipitation_sum, today - 7, today), 0, ' mm')], ['Hoje + 6 dias', fmt(sum(d.precipitation_sum, today, today + 7), 0, ' mm')],
+        ['Horas de chuva hoje', fmt(d.precipitation_hours[today], 0, ' h')], ['Chance máxima hoje', fmt(d.precipitation_probability_max[today], 0, '%')]
+      ]) + '</div><div class="box" style="margin-top:14px">' + svg(920, 290, s) + '</div>' +
+      '<div class="note">Milímetros por dia: cinza, passado; amarelo, hoje; azul, previsão. São valores de modelo, não de um pluviômetro na casa.</div>';
+  }
+
+  // ---- Sol e Lua (calculados no iPad com SunCalc)
+  function hm(date) {
+    if (!date || isNaN(date.getTime())) return '—';
+    var t = new Date(date.getTime() - 3 * 3600000 + 30000);
+    return pad(t.getUTCHours()) + ':' + pad(t.getUTCMinutes());
+  }
+  function dm(date) { var t = new Date(date.getTime() - 3 * 3600000); return pad(t.getUTCDate()) + '/' + pad(t.getUTCMonth() + 1) + ' ' + hm(date); }
+  function duration(sec) { if (!ok(sec)) return '—'; var m = r(sec / 60); return Math.floor(m / 60) + 'h' + pad(m % 60); }
+  function phaseName(p) {
+    var days = p * 29.53;
+    if (days < 1 || days > 28.53) return 'Lua nova';
+    if (Math.abs(days - 7.38) < 1) return 'Quarto crescente';
+    if (Math.abs(days - 14.77) < 1) return 'Lua cheia';
+    if (Math.abs(days - 22.15) < 1) return 'Quarto minguante';
+    if (p < 0.25) return 'Crescente côncava';
+    if (p < 0.5) return 'Crescente gibosa';
+    if (p < 0.75) return 'Minguante gibosa';
+    return 'Minguante côncava';
+  }
+  // Disco da Lua como visto no hemisfério sul: na crescente o lado iluminado é o esquerdo
+  function moonDisc(p) {
+    var R = 66, c = 75, f = Math.cos(2 * Math.PI * p), waxing = p < 0.5;
+    var outer = waxing ? 0 : 1, rx = Math.abs(f) * R, inner = (f > 0) ? (waxing ? 1 : 0) : (waxing ? 0 : 1);
+    return svg(150, 150, '<circle cx="75" cy="75" r="66" fill="#27324A"/><path d="M' + c + ' ' + (c - R) + 'A' + R + ' ' + R + ' 0 0 ' + outer + ' ' + c + ' ' + (c + R) +
+      'A' + rx.toFixed(1) + ' ' + R + ' 0 0 ' + inner + ' ' + c + ' ' + (c - R) + 'Z" fill="#F1EDD8"/>');
+  }
+  function nextPhase(target) {
+    var t = Date.now(), prev = SunCalc.getMoonIllumination(new Date(t)).phase, k, cur, a, b;
+    for (k = 1; k <= 31 * 24; k++) {
+      cur = SunCalc.getMoonIllumination(new Date(t + k * 3600000)).phase;
+      a = (prev - target + 1) % 1; b = (cur - target + 1) % 1;
+      if (a > 0.5 && b < 0.5) return new Date(t + k * 3600000 - b / (b + 1 - a) * 3600000);
+      prev = cur;
+    }
+    return null;
+  }
+  function astroScreen(today) {
+    var d = data.daily, n = now(), y = n.getUTCFullYear(), mo = n.getUTCMonth(), day = n.getUTCDate();
+    var sun = SunCalc.getTimes(new Date(Date.UTC(y, mo, day, 15)), LAT, LON);
+    var moon = SunCalc.getMoonTimes(new Date(Date.UTC(y, mo, day, 3)), LAT, LON);
+    var il = SunCalc.getMoonIllumination(new Date());
+    var next = [['Nova', 0], ['Q. crescente', 0.25], ['Cheia', 0.5], ['Q. minguante', 0.75]].map(function (x) { return { n: x[0], t: nextPhase(x[1]) }; })
+      .filter(function (x) { return x.t; }).sort(function (a, b) { return a.t - b.t; });
+    var week = '', k;
+    for (k = 0; k < 7; k++) {
+      var m = SunCalc.getMoonTimes(new Date(Date.UTC(y, mo, day + k, 3)), LAT, LON);
+      var ph = SunCalc.getMoonIllumination(new Date(Date.UTC(y, mo, day + k, 15)));
+      var idx = today + k, w = WEEK[new Date(Date.UTC(y, mo, day + k)).getUTCDay()];
+      week += '<div class="mini"><b>' + (k ? w : 'Hoje') + '</b>' + (d.sunrise[idx] ? d.sunrise[idx].slice(11) + '–' + d.sunset[idx].slice(11) : '—') +
+        '<br>lua ↑' + hm(m.rise) + '<br>↓' + hm(m.set) + '<br>' + r(ph.fraction * 100) + '%</div>';
+    }
+    $('astro').innerHTML = '<div class="cols" style="grid-template-columns:1fr 1fr"><div class="g g2" style="margin-top:0">' + chips([
+        ['Sol nasce', d.sunrise[today].slice(11)], ['Sol se põe', d.sunset[today].slice(11)],
+        ['Primeira luz', hm(sun.dawn)], ['Última luz', hm(sun.dusk)],
+        ['Meio-dia solar', hm(sun.solarNoon)], ['Hora dourada (tarde)', hm(sun.goldenHour)],
+        ['Duração do dia', duration(d.daylight_duration[today])], ['Sol previsto', duration(d.sunshine_duration[today])]
+      ]) + '</div><div><div class="cols" style="grid-template-columns:150px 1fr">' + moonDisc(il.phase) +
+      '<div><div style="font-size:30px;font-weight:700">' + phaseName(il.phase) + '</div><div style="font-size:22px;color:#B8C2D6">' + r(il.fraction * 100) + '% iluminada · ' + fmt(il.phase * 29.53, 0) + ' dias</div></div></div>' +
+      '<div class="g g2">' + chips([['Lua nasce hoje', moon.rise ? hm(moon.rise) : 'não nasce'], ['Lua se põe hoje', moon.set ? hm(moon.set) : 'não se põe']]
+        .concat(next.map(function (x) { return [x.n, dm(x.t).slice(0, 5)]; }))) + '</div></div></div><div class="g g7">' + week + '</div>';
+  }
+
+  function aqiName(v) { return !ok(v) ? '' : v <= 50 ? 'boa' : v <= 100 ? 'moderada' : v <= 150 ? 'ruim p/ sensíveis' : v <= 200 ? 'ruim' : 'muito ruim'; }
+  function atmoScreen(i) {
+    var c = data.current, h = data.hourly, a = (air && air.current) || {};
+    var delta = i >= 3 ? h.pressure_msl[i] - h.pressure_msl[i - 3] : 0;
+    var trend = delta > 1 ? ' ↑' : delta < -1 ? ' ↓' : ' →';
+    $('atmo').innerHTML = '<div class="g g4">' + chips([
+      ['Pressão (mar)', fmt(c.pressure_msl, 0, ' hPa') + trend], ['Pressão no local', fmt(c.surface_pressure, 0, ' hPa')],
+      ['Ponto de orvalho', fmt(h.dew_point_2m[i], 1, '°')], ['Visibilidade', ok(h.visibility[i]) ? fmt(h.visibility[i] / 1000, 1, ' km') : '—'],
+      ['Nuvens (total)', fmt(c.cloud_cover, 0, '%')], ['Baixas / médias / altas', '<small>' + fmt(h.cloud_cover_low[i]) + ' / ' + fmt(h.cloud_cover_mid[i]) + ' / ' + fmt(h.cloud_cover_high[i]) + ' %</small>'],
+      ['UV agora', fmt(h.uv_index[i], 0)], ['Radiação solar', fmt(h.shortwave_radiation[i], 0, ' W/m²')],
+      ['Ar (AQI EUA)', fmt(a.us_aqi) + ' <small>' + aqiName(a.us_aqi) + '</small>'], ['PM2,5 / PM10', fmt(a.pm2_5) + ' / ' + fmt(a.pm10) + ' <small>µg/m³</small>'],
+      ['Ozônio / NO₂', fmt(a.ozone) + ' / ' + fmt(a.nitrogen_dioxide) + ' <small>µg/m³</small>'], ['SO₂ / CO', fmt(a.sulphur_dioxide) + ' / ' + fmt(a.carbon_monoxide) + ' <small>µg/m³</small>'],
+      ['Solo: temp. / umidade', fmt(h.soil_temperature_6cm[i], 0, '°') + ' / ' + (ok(h.soil_moisture_3_to_9cm[i]) ? fmt(h.soil_moisture_3_to_9cm[i] * 100, 0, '%') : '—')],
+      ['Evapotransp. 24 h', fmt(sum(h.et0_fao_evapotranspiration, i + 1, i + 25), 1, ' mm')], ['Altitude do 0 °C', fmt(h.freezing_level_height[i], 0, ' m')],
+      ['Energia p/ temporal (CAPE)', fmt(h.cape[i], 0, ' J/kg')]
+    ]) + '</div><div class="note">Qualidade do ar vem de modelo global de baixa resolução: indica a região, não a sua rua.</div>';
+  }
+
+  function loadAir() {
+    var q = new XMLHttpRequest();
+    q.open('GET', AIR); q.timeout = 20000;
+    q.onload = function () { if (q.status === 200) { try { air = JSON.parse(q.responseText); render(); } catch (e) {} } };
+    q.send();
+  }
+
+  function status() {
+    if (!fetchedAt) { $('status').textContent = failed ? 'Sem conexão. Tentando de novo.' : ''; return; }
+    var t = new Date(fetchedAt - 3 * 3600000), old = Date.now() - fetchedAt > 45 * 60000;
+    $('status').textContent = (old ? 'ATENÇÃO, DADOS ANTIGOS · ' : '') + 'Atualizado ' + pad(t.getUTCDate()) + '/' + pad(t.getUTCMonth() + 1) +
+      ' ' + pad(t.getUTCHours()) + ':' + pad(t.getUTCMinutes()) + ' · previsão de modelo, Open-Meteo.com';
+  }
+
+  function load() {
+    var req = new XMLHttpRequest();
+    req.open('GET', URL);
+    req.timeout = 20000;
+    req.onload = function () {
+      if (req.status !== 200) return fail();
+      try { data = JSON.parse(req.responseText); } catch (e) { return fail(); }
+      fetchedAt = Date.now(); failed = false;
+      try { localStorage.setItem(KEY, JSON.stringify({ at: fetchedAt, data: data })); } catch (e) {}
+      render(); status();
+    };
+    req.onerror = req.ontimeout = fail;
+    req.send();
+  }
+  function fail() { failed = true; status(); setTimeout(load, 60000); }
+
+  var lastHour = -1;
+  function tick() {
+    var d = now(), h = d.getUTCHours();
+    $('clock').textContent = pad(h) + ':' + pad(d.getUTCMinutes());
+    $('date').textContent = WEEKL[d.getUTCDay()] + ', ' + d.getUTCDate() + ' de ' + MONTH[d.getUTCMonth()] + ' · Campos do Jordão';
+    $('dim').style.opacity = (h >= 22 || h < 6) ? 0.6 : 0;
+    if (h !== lastHour) { lastHour = h; render(); }
+    status();
+  }
+
+  var page = 0, backTimer = null, startX = 0, startY = 0, touched = 0;
+  function show(p) {
+    var k, tabs = $('tabs').children;
+    page = (p + 6) % 6;
+    for (k = 0; k < 6; k++) { $('s' + k).className = 'screen' + (k === page ? ' on' : ''); tabs[k].className = k === page ? 'on' : ''; }
+    clearTimeout(backTimer);
+    if (page) backTimer = setTimeout(function () { show(0); }, 120000);
+  }
+  [].forEach.call($('tabs').children, function (el, k) {
+    el.addEventListener('touchend', function (e) { e.stopPropagation(); touched = Date.now(); show(k); });
+    el.addEventListener('click', function () { if (Date.now() - touched > 800) show(k); });
+  });
+  document.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; startY = e.touches[0].clientY; });
+  document.addEventListener('touchend', function (e) {
+    var dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) show(page + (dx < 0 ? 1 : -1));
+  });
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+
+  var shift = 0;
+  function fit() {
+    var s = Math.min(window.innerWidth / 1024, window.innerHeight / 740);
+    var dx = [0, 3, 3, 0][shift], dy = [0, 0, 3, 3][shift];
+    var t = 'translate(' + (-512 + dx) + 'px,' + (-370 + dy) + 'px) scale(' + s + ')';
+    $('stage').style.webkitTransform = t; $('stage').style.transform = t;
+  }
+  window.addEventListener('resize', fit);
+  setInterval(function () { shift = (shift + 1) % 4; fit(); }, 300000);
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved) { data = saved.data; fetchedAt = saved.at; }
+  } catch (e) {}
+  fit(); tick(); load(); loadAir();
+  setInterval(loadAir, 60 * 60000);
+  setInterval(tick, 5000);
+  setInterval(load, 15 * 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); load(); } });
+})();
+</script>
+</body>
+</html>
